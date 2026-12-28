@@ -1,0 +1,52 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = crlf
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{csproj,props,targets,pubxml,xml,json}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.cs]
+charset = utf-8-bom
+
+# Usings: System namespaces first
+dotnet_sort_system_directives_first = true
+
+# Namespaces: block scoped
+csharp_style_namespace_declarations = block_scoped:suggestion
+
+# Braces on new lines
+csharp_new_line_before_open_brace = all
+csharp_prefer_braces = true:suggestion
+
+# Naming: constants and static readonly fields PascalCase, private fields _camelCase
+dotnet_naming_symbols.constants.applicable_kinds = field, local
+dotnet_naming_symbols.constants.required_modifiers = const
+dotnet_naming_symbols.static_readonly_fields.applicable_kinds = field
+dotnet_naming_symbols.static_readonly_fields.required_modifiers = static, readonly
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+
+dotnet_naming_style.pascal_case.capitalization = pascal_case
+dotnet_naming_style.camel_case_underscore.capitalization = camel_case
+dotnet_naming_style.camel_case_underscore.required_prefix = _
+
+dotnet_naming_rule.constants_pascal_case.symbols = constants
+dotnet_naming_rule.constants_pascal_case.style = pascal_case
+dotnet_naming_rule.constants_pascal_case.severity = suggestion
+
+dotnet_naming_rule.static_readonly_fields_pascal_case.symbols = static_readonly_fields
+dotnet_naming_rule.static_readonly_fields_pascal_case.style = pascal_case
+dotnet_naming_rule.static_readonly_fields_pascal_case.severity = suggestion
+
+dotnet_naming_rule.private_fields_camel_case_underscore.symbols = private_fields
+dotnet_naming_rule.private_fields_camel_case_underscore.style = camel_case_underscore
+dotnet_naming_rule.private_fields_camel_case_underscore.severity = suggestion

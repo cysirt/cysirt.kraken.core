@@ -1,0 +1,8 @@
+# Normalize line endings: LF in the repository, CRLF in the working tree on Windows
+* text=auto
+
+*.cs text diff=csharp
+*.sln text eol=crlf
+
+*.ico binary
+*.png binary
