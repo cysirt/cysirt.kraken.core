@@ -1,4 +1,6 @@
-﻿using cysirt.foundation;
+﻿using PeNet;
+
+using cysirt.foundation;
 
 namespace cysirt.kraken.core
 {
@@ -16,23 +18,17 @@ namespace cysirt.kraken.core
                     // Once per file, also for concurrent collectors
                     return CyCacheModule.GetOrAdd(fileName, key =>
                     {
-                        // Between the steps: each reads the whole file, seconds for large files
-                        var file = CyDataCollectorFile.Collect(key);
-                        var fileVersionInformation = CyDataCollectorFileVersionInformation.Collect(key);
-
-                        CyCancellation.ThrowIfRequested();
-
-                        var portableExecutable = CyDataCollectorPortableExecutable.Collect(key, coreConfiguration);
-
-                        CyCancellation.ThrowIfRequested();
-
-                        return new CyDataModule
+                        var module = new CyDataModule
                         {
-                            File = file,
-                            FileVersionInformation = fileVersionInformation,
-                            PortableExecutable = portableExecutable,
-                            Authenticode = CyDataCollectorAuthenticode.Collect(key)
+                            File = CyDataCollectorFile.Collect(key)
                         };
+
+                        // Hashing and the signature check read the whole file, seconds for large files
+                        CyCancellation.ThrowIfRequested();
+
+                        CollectContent(key, module, coreConfiguration);
+
+                        return module;
                     });
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
@@ -46,6 +42,28 @@ namespace cysirt.kraken.core
             }
 
             return null;
+        }
+
+        // Opened and parsed once for all steps
+        private static void CollectContent(string fileName, CyDataModule module, ICyCoreConfiguration coreConfiguration)
+        {
+            try
+            {
+                using var file = CyFileForensic.OpenRead(fileName);
+
+                PeFile? peFile = CyPortableExecutable.Parse(file.SafeFileHandle);
+
+                module.FileVersionInformation = CyDataCollectorFileVersionInformation.Collect(fileName, peFile);
+                module.PortableExecutable = CyDataCollectorPortableExecutable.Collect(fileName, peFile, coreConfiguration);
+
+                CyCancellation.ThrowIfRequested();
+
+                module.Authenticode = CyDataCollectorAuthenticode.Collect(fileName, file.SafeFileHandle, peFile);
+            }
+            catch (IOException e)
+            {
+                CyLog.Warning($"Reading module data of file \"{fileName}\" failed (reason: \"{e.ToMessage()}\")");
+            }
         }
     }
 }

@@ -1,3 +1,6 @@
+﻿using Microsoft.Win32.SafeHandles;
+using PeNet;
+
 using cysirt.foundation;
 
 namespace cysirt.kraken.core
@@ -7,15 +10,15 @@ namespace cysirt.kraken.core
         /// <summary>
         /// Collects the embedded signature or, without one, the signature of the security catalog that lists the file.
         /// </summary>
+        /// <param name="file">Opened with <see cref="CyFileForensic.OpenRead"/>.</param>
+        /// <param name="peFile">Null if the file is no portable executable.</param>
         /// <returns>Null if the collection failed.</returns>
-        public static ICyDataAuthenticode? Collect(string fileName)
+        public static ICyDataAuthenticode? Collect(string fileName, SafeFileHandle file, PeFile? peFile)
         {
             try
             {
-                using var file = CyFileForensic.OpenRead(fileName);
-
-                var signedData = CyDataCollectorAuthenticodeSignature.ReadEmbeddedSignature(file);
-                var state = CyDataCollectorAuthenticodeSignature.Verify(file.SafeFileHandle, fileName);
+                var signedData = CyDataCollectorAuthenticodeSignature.ReadEmbeddedSignature(peFile);
+                var state = CyDataCollectorAuthenticodeSignature.Verify(file, fileName);
 
                 // The catalog check hashes the whole file again
                 CyCancellation.ThrowIfRequested();

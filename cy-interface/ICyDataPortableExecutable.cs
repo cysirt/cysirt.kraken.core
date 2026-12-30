@@ -5,8 +5,11 @@
     /// </summary>
     public interface ICyDataPortableExecutable
     {
-        /// <summary>"x86", "x64" or ".Net".</summary>
+        /// <summary>".Net", "x86", "x64", "ARM", "ARM64" or "Unknown (0x...)" with the machine type.</summary>
         string? BinaryType { get; }
+
+        /// <summary>From modules loaded with the first call only. With the imported functions.</summary>
+        ICyDataPortableExecutableFunctionImport[]? DelayImportedFunctions { get; }
 
         /// <summary>Only if requested.</summary>
         ICyDataPortableExecutableFunctionExport[]? ExportedFunctions { get; }

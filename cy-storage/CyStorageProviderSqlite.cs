@@ -17,7 +17,7 @@ namespace cysirt.kraken.core
         public const string FileName = CyStorageFileNames.Sqlite;
 
         // Increased with every change of the mapping or the data types
-        public const int SchemaVersion = 2;
+        public const int SchemaVersion = 3;
 
         private const string ZipFileExtension = ".zip";
 

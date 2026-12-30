@@ -1,50 +1,43 @@
 ﻿using cysirt.foundation;
 
 using PeNet;
+using PeNet.Header.Pe;
 
 namespace cysirt.kraken.core
 {
     internal class CyDataCollectorPortableExecutable
     {
-        /// <returns>Null if the file does not exist or is no portable executable.</returns>
-        public static ICyDataPortableExecutable? Collect(string fileName, ICyCoreConfiguration coreConfiguration)
+        /// <returns>Null if the file is no portable executable.</returns>
+        public static ICyDataPortableExecutable? Collect(string fileName, PeFile? peFile, ICyCoreConfiguration coreConfiguration)
         {
+            if (peFile == null)
+            {
+                CyLog.Warning($"File \"{fileName}\" is not a portable executable");
+
+                return null;
+            }
+
             try
             {
-                if (File.Exists(fileName))
+                var resultData = new CyDataPortableExecutable
                 {
-                    using var file = CyFileForensic.OpenRead(fileName);
+                    BinaryType = GetBinaryType(peFile),
+                    ModuleType = GetModuleType(peFile),
+                    ImportHash = peFile.ImpHash
+                };
 
-                    if (PeFile.TryParse(file, out var peFile) && peFile != null)
-                    {
-                        var resultData = new CyDataPortableExecutable
-                        {
-                            BinaryType = GetBinaryType(peFile),
-                            ModuleType = GetModuleType(peFile),
-                            ImportHash = peFile.ImpHash
-                        };
-
-                        if ((coreConfiguration.DataOptions & ICyCoreConfiguration.DataOption.PortableExecutableFunctionExport) != 0)
-                        {
-                            resultData.ExportedFunctions = GetFunctionExport(peFile);
-                        }
-
-                        if ((coreConfiguration.DataOptions & ICyCoreConfiguration.DataOption.PortableExecutableFunctionImport) != 0)
-                        {
-                            resultData.ImportedFunctions = GetFunctionImport(peFile);
-                        }
-
-                        return resultData;
-                    }
-                    else
-                    {
-                        CyLog.Warning($"File \"{fileName}\" is not a portable executable");
-                    }
-                }
-                else
+                if ((coreConfiguration.DataOptions & ICyCoreConfiguration.DataOption.PortableExecutableFunctionExport) != 0)
                 {
-                    CyLog.Warning($"File \"{fileName}\" does not exist");
+                    resultData.ExportedFunctions = GetFunctionExport(peFile);
                 }
+
+                if ((coreConfiguration.DataOptions & ICyCoreConfiguration.DataOption.PortableExecutableFunctionImport) != 0)
+                {
+                    resultData.ImportedFunctions = GetFunctionImport(peFile.ImportedFunctions);
+                    resultData.DelayImportedFunctions = GetFunctionImport(peFile.DelayImportedFunctions);
+                }
+
+                return resultData;
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -56,23 +49,21 @@ namespace cysirt.kraken.core
 
         private static string? GetBinaryType(PeFile peFile)
         {
-            // .NET first: .NET assemblies are also 32 bit (AnyCPU) or 64 bit portable executables
+            // .NET first: .NET assemblies are also made for a processor, x86 for AnyCPU
             if (peFile.IsDotNet)
             {
                 return ".Net";
             }
 
-            if (peFile.Is32Bit)
+            return peFile.ImageNtHeaders?.FileHeader.Machine switch
             {
-                return "x86";
-            }
-
-            if (peFile.Is64Bit)
-            {
-                return "x64";
-            }
-
-            return null;
+                null => null,
+                MachineType.I386 => "x86",
+                MachineType.Amd64 => "x64",
+                MachineType.Arm64 => "ARM64",
+                MachineType.Arm or MachineType.Thumb or MachineType.ArmNt => "ARM",
+                var machine => $"Unknown (0x{(ushort)machine:X4})"
+            };
         }
 
         private static ICyDataPortableExecutableFunctionExport[]? GetFunctionExport(PeFile peFile)
@@ -110,10 +101,8 @@ namespace cysirt.kraken.core
             return null;
         }
 
-        private static ICyDataPortableExecutableFunctionImport[]? GetFunctionImport(PeFile peFile)
+        private static ICyDataPortableExecutableFunctionImport[]? GetFunctionImport(ImportFunction[]? importedFunctions)
         {
-            var importedFunctions = peFile.ImportedFunctions;
-
             if (importedFunctions != null)
             {
                 var resultCollection = new List<ICyDataPortableExecutableFunctionImport>();

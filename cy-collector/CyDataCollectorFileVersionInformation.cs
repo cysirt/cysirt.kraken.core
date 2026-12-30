@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using PeNet;
 using PeNet.Header.Pe;
 using Windows.Win32;
@@ -19,39 +19,31 @@ namespace cysirt.kraken.core
         private static readonly uint[] FallbackLanguageCodePages = [0x040904B0, 0x040904E4, 0x04090000];
 
         /// <summary>
-        /// The values of FileVersionInfo, but of the file itself and read through <see cref="CyFileForensic.OpenRead"/>.
+        /// The values of FileVersionInfo, but of the file itself and read through its open handle.
         /// </summary>
         /// <remarks>
         /// FileVersionInfo opens the file by path and reports the values of the .mui file for system files.
         /// </remarks>
-        public static ICyDataFileVersionInformation? Collect(string fileName)
+        /// <param name="peFile">Null if the file is no portable executable.</param>
+        public static ICyDataFileVersionInformation? Collect(string fileName, PeFile? peFile)
         {
-            if (File.Exists(fileName))
+            try
             {
-                try
+                var resultData = new CyDataFileVersionInformation
                 {
-                    using var file = CyFileForensic.OpenRead(fileName);
+                    FileName = fileName
+                };
 
-                    var resultData = new CyDataFileVersionInformation
-                    {
-                        FileName = fileName
-                    };
-
-                    if (PeFile.TryParse(file, out var peFile) && peFile != null && ReadVersionResource(peFile) is { } versionResource)
-                    {
-                        ReadVersionInformation(versionResource, resultData);
-                    }
-
-                    return resultData;
-                }
-                catch (Exception e) when (e is not OperationCanceledException)
+                if (peFile != null && ReadVersionResource(peFile) is { } versionResource)
                 {
-                    CyLog.Warning($"Collection of file version info data for file \"{fileName}\" failed (reason: \"{e.ToMessage()}\")");
+                    ReadVersionInformation(versionResource, resultData);
                 }
+
+                return resultData;
             }
-            else
+            catch (Exception e) when (e is not OperationCanceledException)
             {
-                CyLog.Warning($"File \"{fileName}\" does not exist");
+                CyLog.Warning($"Collection of file version info data for file \"{fileName}\" failed (reason: \"{e.ToMessage()}\")");
             }
 
             return null;

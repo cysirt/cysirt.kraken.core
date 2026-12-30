@@ -1,4 +1,4 @@
-using System.Formats.Asn1;
+﻿using System.Formats.Asn1;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
@@ -100,9 +100,9 @@ namespace cysirt.kraken.core
         /// <summary>
         /// Reads the PKCS #7 signed data from the certificate table, null without embedded signature.
         /// </summary>
-        public static byte[]? ReadEmbeddedSignature(Stream file)
+        public static byte[]? ReadEmbeddedSignature(PeFile? peFile)
         {
-            if (!PeFile.TryParse(file, out var peFile) || peFile?.WinCertificate is not { } certificate)
+            if (peFile?.WinCertificate is not { } certificate)
             {
                 return null;
             }
