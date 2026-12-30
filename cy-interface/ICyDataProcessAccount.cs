@@ -9,5 +9,7 @@
         string? User { get; }
 
         string? Domain { get; }
+
+        string? Sid { get; }
     }
 }

@@ -4,10 +4,11 @@ Collection engine of CYSIRT Kraken, a Windows forensic data collector for digita
 
 ## What it does
 
-- **Collects 14 data sets in the order of volatility (RFC 3227):** TCP connections, UDP endpoints, processes and loaded modules, DNS cache, services, drivers, user accounts, auto-start entries, Application Compatibility Cache (ShimCache), AmCache, Prefetch, browser history, Windows Event Log (including Sysmon) and NTFS USN journal
+- **Collects 19 data sets in the order of volatility (RFC 3227):** TCP connections, UDP endpoints, processes with command lines and loaded modules, DNS cache, network configuration, logon sessions, services, drivers, user accounts, security configuration, USB devices, auto-start entries, Application Compatibility Cache (ShimCache), AmCache, Prefetch, user activity, browser history, Windows Event Log (including Sysmon) and NTFS USN journal
 - **Describes referenced files:** MD5, SHA-1, SHA-256 and SHA-512 hashes, entropy, version information, PE header data and Authenticode signature, embedded or from a catalog
 - **Limits large data sets:** Prefetch, browser history, event log and USN journal to the last days
 - **Saves the results:** SQLite database, one JSON file or one JSON file per data set, several at once and optionally compressed
+- **Records the collection:** the output lists for every data set whether it was collected, empty, failed or not selected, with its warnings
 - **Protects volatile data:** a failing data set doesn't stop the run, and a data set that a format can't save goes to its own JSON file instead
 - **Supports its applications:** progress reporting, and cancelling within seconds that removes the output of the run
 

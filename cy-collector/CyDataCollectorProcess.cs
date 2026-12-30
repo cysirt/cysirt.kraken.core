@@ -1,7 +1,10 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.System.Diagnostics.ToolHelp;
 using Windows.Win32.System.Threading;
 
 using cysirt.foundation;
@@ -94,6 +97,7 @@ namespace cysirt.kraken.core
                 Id = process.Id,
                 Name = process.ProcessName,
                 FileName = GetImageFileName((uint)process.Id),
+                CommandLine = process.GetCommandLine(),
                 SessionId = process.SessionId
             };
 
@@ -117,20 +121,29 @@ namespace cysirt.kraken.core
 
                 resultData.MainWindowTitle = string.IsNullOrEmpty(process.MainWindowTitle) ? null : process.MainWindowTitle;
 
-                // A failed account lookup (e.g. domain not reachable) must not prevent the module collection
+                // A failed token must not prevent the module collection
                 try
                 {
-                    resultData.Account = process.GetAccount();
+                    if (process.GetToken() is { } token)
+                    {
+                        resultData.Account = token.Account;
+                        resultData.IntegrityLevel = token.IntegrityLevel;
+                        resultData.LogonId = token.LogonId;
+                    }
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    LogAccessFailure($"Reading account of process \"{resultData.Name}\" failed (reason: \"{e.ToMessage()}\")", e);
+                    LogAccessFailure($"Reading token of process \"{resultData.Name}\" failed (reason: \"{e.ToMessage()}\")", e);
                 }
 
-                if (coreConfiguration.HasFileObjects(ICyCoreConfiguration.CollectOption.Process))
+                var fileObjects = coreConfiguration.HasFileObjects(ICyCoreConfiguration.CollectOption.Process);
+
+                if (fileObjects)
                 {
-                    CollectModules(process, resultData, coreConfiguration);
+                    CollectMainModule(process, resultData, coreConfiguration);
                 }
+
+                CollectModules(process, resultData, fileObjects, coreConfiguration);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -140,7 +153,7 @@ namespace cysirt.kraken.core
             return resultData;
         }
 
-        private static void CollectModules(Process process, CyDataProcess resultData, ICyCoreConfiguration coreConfiguration)
+        private static void CollectMainModule(Process process, CyDataProcess resultData, ICyCoreConfiguration coreConfiguration)
         {
             try
             {
@@ -162,29 +175,85 @@ namespace cysirt.kraken.core
                 resultData.Module = CyDataCollectorModule.Collect(resultData.FileName, coreConfiguration);
             }
 
+        }
+
+        private static void CollectModules(Process process, CyDataProcess resultData, bool fileObjects, ICyCoreConfiguration coreConfiguration)
+        {
             var modules = new List<ICyDataModule>();
 
             try
             {
-                foreach (ProcessModule item in process.Modules)
+                var paths = GetModulePaths((uint)process.Id);
+
+                foreach (var path in fileObjects ? paths : [])
                 {
-                    using (item)
+                    if (CyDataCollectorModule.Collect(path, coreConfiguration) is { } dataModule)
                     {
-                        if (item.FileName != null && CyDataCollectorModule.Collect(item.FileName, coreConfiguration) is { } dataModule)
-                        {
-                            modules.Add(dataModule);
-                        }
+                        modules.Add(dataModule);
                     }
                 }
 
-                if (modules.Count > 0)
-                {
-                    resultData.Modules = [.. modules];
-                }
+                resultData.ModulePaths = paths.Count > 0 ? [.. paths] : null;
+                resultData.Modules = modules.Count > 0 ? [.. modules] : null;
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 LogAccessFailure($"Reading modules of process \"{resultData.Name}\" failed (reason: \"{e.ToMessage()}\")", e);
+            }
+        }
+
+        // Reads the module list once; Process.Modules walks it again for every module, seconds for large processes
+        private static List<string> GetModulePaths(uint processId)
+        {
+            const string longPathPrefix = @"\\?\";
+
+            using var snapshot = CreateModuleSnapshot(processId);
+
+            var paths = new List<string>();
+            var entry = new MODULEENTRY32W { dwSize = (uint)Marshal.SizeOf<MODULEENTRY32W>() };
+
+            for (bool found = PInvoke.Module32FirstW(snapshot, ref entry); found; found = PInvoke.Module32NextW(snapshot, ref entry))
+            {
+                CyCancellation.ThrowIfRequested();
+
+                var path = entry.szExePath.ToString();
+
+                if (path.Length > 0)
+                {
+                    paths.Add(path.StartsWith(longPathPrefix, StringComparison.Ordinal) ? path[longPathPrefix.Length..] : path);
+                }
+            }
+
+            return paths;
+        }
+
+        private static SafeFileHandle CreateModuleSnapshot(uint processId)
+        {
+            const CREATE_TOOLHELP_SNAPSHOT_FLAGS flags = CREATE_TOOLHELP_SNAPSHOT_FLAGS.TH32CS_SNAPMODULE | CREATE_TOOLHELP_SNAPSHOT_FLAGS.TH32CS_SNAPMODULE32;
+
+            // The modules of 64-bit processes are never readable for a 32-bit process
+            var sameBitness = Environment.Is64BitProcess == Environment.Is64BitOperatingSystem;
+
+            for (int attempt = 1; ; attempt++)
+            {
+                var snapshot = new SafeFileHandle(PInvoke.CreateToolhelp32Snapshot(flags, processId), ownsHandle: true);
+
+                if (!snapshot.IsInvalid)
+                {
+                    return snapshot;
+                }
+
+                var error = Marshal.GetLastPInvokeError();
+
+                snapshot.Dispose();
+
+                // The module list is just changing, e.g. while the process starts
+                if (attempt == 10 || !(error == (int)WIN32_ERROR.ERROR_BAD_LENGTH || error == (int)WIN32_ERROR.ERROR_PARTIAL_COPY && sameBitness))
+                {
+                    throw new Win32Exception(error);
+                }
+
+                Thread.Sleep(1);
             }
         }
 

@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using Microsoft.Win32;
 
 using cysirt.foundation;
 
@@ -12,6 +13,7 @@ namespace cysirt.kraken.core
     internal class CyDataCollectorApplicationCompatibilityCache : ICyDataCollector
     {
         private const string DataName = "application-compatibility-cache";
+        private const string CacheKey = @"SYSTEM\CurrentControlSet\Control\Session Manager\AppCompatCache";
 
         public string Name => DataName;
 
@@ -25,11 +27,14 @@ namespace cysirt.kraken.core
 
             try
             {
-                var applicationCompatibilityCache = new AppCompatCache.AppCompatCache(string.Empty, -1, false);
+                var isEmpty = IsEmpty();
 
-                var caches = applicationCompatibilityCache.Caches;
+                if (isEmpty)
+                {
+                    CyLog.Information($"The {DataName} has no entries");
+                }
 
-                foreach (IAppCompatCache item in caches)
+                foreach (IAppCompatCache item in isEmpty ? [] : new AppCompatCache.AppCompatCache(string.Empty, -1, false).Caches)
                 {
                     List<CacheEntry> cacheEntries = item.Entries;
 
@@ -70,6 +75,15 @@ namespace cysirt.kraken.core
             CyLog.Information($"Collection of {DataName} data completed (entries: {resultCollection.Count}, duration: \"{timer.ToDuration()}\")");
 
             return container;
+        }
+
+        // Without entries, the value is only the header (its size in the first 4 bytes), which the parser rejects
+        private static bool IsEmpty()
+        {
+            using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Default);
+            using var key = baseKey.OpenSubKey(CacheKey, false);
+
+            return key?.GetValue("AppCompatCache") is byte[] { Length: >= 4 } value && value.Length <= BitConverter.ToInt32(value, 0);
         }
 
         /// <returns>Null if the collection failed.</returns>

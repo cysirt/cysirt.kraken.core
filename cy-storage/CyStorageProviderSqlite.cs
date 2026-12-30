@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Reflection;
@@ -17,7 +17,7 @@ namespace cysirt.kraken.core
         public const string FileName = CyStorageFileNames.Sqlite;
 
         // Increased with every change of the mapping or the data types
-        public const int SchemaVersion = 1;
+        public const int SchemaVersion = 2;
 
         private const string ZipFileExtension = ".zip";
 

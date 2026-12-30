@@ -4,5 +4,6 @@
     {
         public string? User { get; set; }
         public string? Domain { get; set; }
+        public string? Sid { get; set; }
     }
 }

@@ -28,10 +28,15 @@ namespace cysirt.kraken.core
             UserAccount = 1 << 11,
             UsnJournal = 1 << 12,
             BrowserHistory = 1 << 13,
+            LogonSession = 1 << 14,
+            NetworkConfiguration = 1 << 15,
+            SecurityConfiguration = 1 << 16,
+            UsbDevice = 1 << 17,
+            UserActivity = 1 << 18,
 
             All = AmCache | ApplicationCompatibilityCache | AutoStart | BrowserHistory | DnsCache | Driver | EventLog |
-                  Prefetch | Process | Service | TcpConnection | UdpConnection |
-                  UserAccount | UsnJournal
+                  LogonSession | NetworkConfiguration | Prefetch | Process | SecurityConfiguration | Service | TcpConnection |
+                  UdpConnection | UsbDevice | UserAccount | UserActivity | UsnJournal
         }
 
         /// <summary>

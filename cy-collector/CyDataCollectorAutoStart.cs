@@ -5,7 +5,7 @@ using cysirt.foundation;
 namespace cysirt.kraken.core
 {
     /// <summary>
-    /// Collects auto-start entries like Sysinternals Autoruns, for the machine and all user profiles.
+    /// Collects auto-start entries like Sysinternals Autoruns and further ones, for the machine and all user profiles.
     /// </summary>
     internal class CyDataCollectorAutoStart : ICyDataCollector
     {
@@ -33,7 +33,14 @@ namespace cysirt.kraken.core
             new CyDataCollectorAutoStartNetworkProviders(),
             new CyDataCollectorAutoStartWmi(),
             new CyDataCollectorAutoStartOffice(),
-            new CyDataCollectorAutoStartPackagedApps()
+            new CyDataCollectorAutoStartPackagedApps(),
+
+            // Not in Autoruns
+            new CyDataCollectorAutoStartTimeProviders(),
+            new CyDataCollectorAutoStartNetshHelpers(),
+            new CyDataCollectorAutoStartPowerShellProfiles(),
+            new CyDataCollectorAutoStartBitsJobs(),
+            new CyDataCollectorAutoStartBrowserExtensions()
         ];
 
         public ICyDataContainer? Collect(ICyCoreConfiguration coreConfiguration)

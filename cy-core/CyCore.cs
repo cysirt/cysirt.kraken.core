@@ -107,9 +107,11 @@ namespace cysirt.kraken.core
                     return CyCoreResult.NotCompleted;
                 }
 
-                var collectors = PrepareCollectors();
+                using var record = new CyCollectionRecord();
 
-                return await ExecuteCollectorsAsync(collectors, cancellationToken).ConfigureAwait(false);
+                var collectors = PrepareCollectors(record);
+
+                return await ExecuteCollectorsAsync(collectors, record, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -315,49 +317,63 @@ namespace cysirt.kraken.core
             (ICyCoreConfiguration.CollectOption.UdpConnection, () => new CyDataCollectorUdpConnection()),
             (ICyCoreConfiguration.CollectOption.Process, () => new CyDataCollectorProcess()),
             (ICyCoreConfiguration.CollectOption.DnsCache, () => new CyDataCollectorDnsCache()),
+            (ICyCoreConfiguration.CollectOption.NetworkConfiguration, () => new CyDataCollectorNetworkConfiguration()),
+            (ICyCoreConfiguration.CollectOption.LogonSession, () => new CyDataCollectorLogonSession()),
             (ICyCoreConfiguration.CollectOption.Service, () => new CyDataCollectorService()),
             (ICyCoreConfiguration.CollectOption.Driver, () => new CyDataCollectorDriver()),
             (ICyCoreConfiguration.CollectOption.UserAccount, () => new CyDataCollectorUserAccount()),
+            (ICyCoreConfiguration.CollectOption.SecurityConfiguration, () => new CyDataCollectorSecurityConfiguration()),
+            (ICyCoreConfiguration.CollectOption.UsbDevice, () => new CyDataCollectorUsbDevice()),
             (ICyCoreConfiguration.CollectOption.AutoStart, () => new CyDataCollectorAutoStart()),
             (ICyCoreConfiguration.CollectOption.ApplicationCompatibilityCache, () => new CyDataCollectorApplicationCompatibilityCache()),
             (ICyCoreConfiguration.CollectOption.AmCache, () => new CyDataCollectorAmCache()),
             (ICyCoreConfiguration.CollectOption.Prefetch, () => new CyDataCollectorPrefetch()),
+            (ICyCoreConfiguration.CollectOption.UserActivity, () => new CyDataCollectorUserActivity()),
             (ICyCoreConfiguration.CollectOption.BrowserHistory, () => new CyDataCollectorBrowserHistory()),
             (ICyCoreConfiguration.CollectOption.EventLog, () => new CyDataCollectorEventLog()),
             (ICyCoreConfiguration.CollectOption.UsnJournal, () => new CyDataCollectorUsnJournal())
         ];
 
-        private List<ICyDataCollector> PrepareCollectors()
+        private List<(ICyDataCollector Collector, string[]? Arguments)> PrepareCollectors(CyCollectionRecord record)
         {
-            var collectors = new List<ICyDataCollector>
-            {
-                new CyDataCollectorMeta()
-            };
+            var meta = new CyDataCollectorMeta();
+            var collectors = new List<(ICyDataCollector Collector, string[]? Arguments)> { (meta, null) };
+
+            record.Add(meta.Name, selected: true);
 
             var collectOptions = _config.CollectOptions;
 
             foreach (var (option, create) in CollectorOrder)
             {
-                if (collectOptions.HasFlag(option))
+                try
                 {
-                    try
+                    var collector = create();
+
+                    var selected = collectOptions.HasFlag(option);
+
+                    record.Add(collector.Name, selected);
+
+                    if (!selected)
                     {
-                        collectors.Add(create());
-                        CyLog.Debug($"Added collector for {option}");
+                        continue;
                     }
-                    catch (Exception e)
-                    {
-                        CyLog.Warning($"Initialization of collector for {option} failed (reason: \"{e.ToMessage()}\")");
-                    }
+
+                    collectors.Add((collector, CyCollectionRecord.GetArguments(_config, option)));
+                    CyLog.Debug($"Added collector for {option}");
+                }
+                catch (Exception e)
+                {
+                    CyLog.Warning($"Initialization of collector for {option} failed (reason: \"{e.ToMessage()}\")");
                 }
             }
 
-            CyLog.Information($"Prepared {collectors.Count} data collectors for execution (order: {string.Join(", ", collectors.Select(collector => collector.Name))})");
+            CyLog.Information($"Prepared {collectors.Count} data collectors for execution (order: {string.Join(", ", collectors.Select(item => item.Collector.Name))})");
             return collectors;
         }
 
         private async Task<CyCoreResult> ExecuteCollectorsAsync(
-            IReadOnlyList<ICyDataCollector> collectors,
+            IReadOnlyList<(ICyDataCollector Collector, string[]? Arguments)> collectors,
+            CyCollectionRecord record,
             CancellationToken cancellationToken)
         {
             if (collectors.Count == 0)
@@ -376,12 +392,17 @@ namespace cysirt.kraken.core
 
             try
             {
-                foreach (var collector in collectors)
+                foreach (var (collector, arguments) in collectors)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
 
-                    results.Add(await ExecuteCollectorAsync(collector, cancellationToken).ConfigureAwait(false));
+                    record.Start(collector.Name, arguments);
+                    results.Add(await ExecuteCollectorAsync(collector, record, cancellationToken).ConfigureAwait(false));
                 }
+
+                cancellationToken.ThrowIfCancellationRequested();
+
+                await SaveRecordAsync(record).ConfigureAwait(false);
 
                 var successCount = results.Count(r => r);
                 var failureCount = results.Count - successCount;
@@ -404,12 +425,37 @@ namespace cysirt.kraken.core
             }
         }
 
-        private async Task<bool> ExecuteCollectorAsync(ICyDataCollector collector, CancellationToken cancellationToken)
+        // Not counted as collector, the result of the run does not depend on it
+        private async Task SaveRecordAsync(CyCollectionRecord record)
+        {
+            if (_storage is not { } storage)
+            {
+                return;
+            }
+
+            using var scope = CyLog.BeginScope(CyCollectionRecord.DataName);
+
+            try
+            {
+                await storage.SaveAsync(record.ToContainer()).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                CyLog.Error($"Saving the record of the collection failed (reason: \"{e.ToMessage()}\")");
+            }
+
+            CyLog.Section();
+        }
+
+        private async Task<bool> ExecuteCollectorAsync(ICyDataCollector collector, CyCollectionRecord record, CancellationToken cancellationToken)
         {
             using var scope = CyLog.BeginScope(collector.Name);
 
             var collectorName = collector.GetType().Name;
             var stopwatch = Stopwatch.StartNew();
+
+            // Null if the data set failed
+            ICyDataContainer? collected = null;
 
             _running = collector.Name;
             ReportProgress();
@@ -424,7 +470,11 @@ namespace cysirt.kraken.core
                 {
                     CyLog.Section();
 
-                    return await _storage.SaveAsync(container).ConfigureAwait(false);
+                    var complete = await _storage.SaveAsync(container).ConfigureAwait(false);
+
+                    collected = container;
+
+                    return complete;
                 }
                 else
                 {
@@ -446,6 +496,7 @@ namespace cysirt.kraken.core
             finally
             {
                 stopwatch.Stop();
+                record.Complete(collected);
 
                 _running = null;
                 _completed++;
