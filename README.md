@@ -1,6 +1,6 @@
 # cysirt.kraken.core
 
-Collection engine of cysirt kraken, a Windows forensic data collector for digital forensics and incident response (DFIR). This .NET library gathers live response and triage data from a running Windows system and powers the console and the graphical edition.
+Collection engine of CYSIRT Kraken, a Windows forensic data collector for digital forensics and incident response (DFIR). This .NET library gathers live response and triage data from a running Windows system and powers the console and the UI edition.
 
 ## What it does
 
@@ -13,12 +13,12 @@ Collection engine of cysirt kraken, a Windows forensic data collector for digita
 
 ## Requirements
 
-64-bit Windows 10 or Windows 11, or 32-bit Windows 10. The library is built into the self-contained executables of the console and graphical edition, so the examined system needs no .NET installation. Administrator rights are recommended; without them, some data sets are skipped or incomplete.
+64-bit Windows 10 or Windows 11, or 32-bit Windows 10. The library is built into the self-contained executables of the console and UI edition, so the examined system needs no .NET installation. Administrator rights are recommended; without them, some data sets are skipped or incomplete.
 
 ## Related projects
 
 - [cysirt.kraken.console](https://github.com/cysirt/cysirt.kraken.console): console edition
-- [cysirt.kraken.ui](https://github.com/cysirt/cysirt.kraken.ui): graphical edition
+- [cysirt.kraken.ui](https://github.com/cysirt/cysirt.kraken.ui): UI edition
 - [cysirt.foundation](https://github.com/cysirt/cysirt.foundation): base library
 
 ## License
