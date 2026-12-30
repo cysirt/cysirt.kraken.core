@@ -61,7 +61,7 @@ namespace cysirt.kraken.core
 
             CyLog.Information($"Collection of {DataName} data completed (adapters: {resultData.Adapters?.Length ?? 0}, routes: {resultData.Routes?.Length ?? 0}, " +
                               $"neighbors: {resultData.Neighbors?.Length ?? 0}, hosts: {resultData.HostsFile?.Entries?.Length ?? 0}, proxies: {resultData.Proxies?.Length ?? 0}, " +
-                              $"shares: {resultData.Shares?.Length ?? 0}, duration: \"{timer.ToDuration()}\")");
+                              $"shares: {resultData.Shares?.Length ?? 0}, duration: {timer.ToDuration()})");
 
             return container;
         }

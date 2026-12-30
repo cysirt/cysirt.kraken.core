@@ -54,7 +54,7 @@ namespace cysirt.kraken.core
 
             timer.Stop();
 
-            CyLog.Information($"Collection of {DataName} data completed (processes: {resultCollection.Count}, duration: \"{timer.ToDuration()}\")");
+            CyLog.Information($"Collection of {DataName} data completed (processes: {resultCollection.Count}, duration: {timer.ToDuration()})");
 
             return container;
         }

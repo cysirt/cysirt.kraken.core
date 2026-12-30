@@ -68,7 +68,7 @@ namespace cysirt.kraken.core
 
             _parts.Add((name, part));
 
-            CyLog.Information($"Saving {name} data to part file \"{part}\" completed (duration: \"{timer.ToDuration()}\")");
+            CyLog.Information($"Saving {name} data to part file \"{part}\" completed (duration: {timer.ToDuration()})");
         }
 
         /// <summary>
@@ -109,7 +109,7 @@ namespace cysirt.kraken.core
 
             Directory.Delete(_partDirectory, recursive: true);
 
-            CyLog.Information($"Joining {_parts.Count} part files to file \"{outputFile}\" completed (duration: \"{timer.ToDuration()}\")");
+            CyLog.Information($"Joining {_parts.Count} part files to file \"{outputFile}\" completed (duration: {timer.ToDuration()})");
         }
 
         /// <summary>

@@ -100,7 +100,7 @@ namespace cysirt.kraken.core
 
             CyLog.Information($"Collection of {DataName} data completed (users: {resultCollection.Count}, programs: {resultCollection.Sum(item => item.Programs?.Length ?? 0)}, " +
                               $"recent files: {resultCollection.Sum(item => item.RecentFiles?.Length ?? 0)}, " +
-                              $"PowerShell commands: {resultCollection.Sum(item => item.PowerShellHistory?.Sum(history => history.Commands?.Length ?? 0) ?? 0)}, duration: \"{timer.ToDuration()}\")");
+                              $"PowerShell commands: {resultCollection.Sum(item => item.PowerShellHistory?.Sum(history => history.Commands?.Length ?? 0) ?? 0)}, duration: {timer.ToDuration()})");
 
             return container;
         }

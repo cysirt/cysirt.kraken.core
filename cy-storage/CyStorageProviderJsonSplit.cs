@@ -44,7 +44,7 @@ namespace cysirt.kraken.core
                 {
                     await SerializeToZipFileAsync(zipFileName, Path.GetFileName(fileName), container).ConfigureAwait(false);
 
-                    CyLog.Information($"Saving {container.Name} data to zip file \"{zipFileName}\" completed (duration: \"{timer.ToDuration()}\")");
+                    CyLog.Information($"Saving {container.Name} data to zip file \"{zipFileName}\" completed (duration: {timer.ToDuration()})");
 
                     return zipFileName;
                 }
@@ -64,14 +64,14 @@ namespace cysirt.kraken.core
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
-                CyLog.Error($"Saving {container.Name} data to file \"{fileName}\" failed (duration: \"{timer.ToDuration()}\", reason: \"{e.ToMessage()}\")");
+                CyLog.Error($"Saving {container.Name} data to file \"{fileName}\" failed (duration: {timer.ToDuration()}, reason: \"{e.ToMessage()}\")");
 
                 await CleanupPartialFileAsync(fileName).ConfigureAwait(false);
 
                 throw;
             }
 
-            CyLog.Information($"Saving {container.Name} data to file \"{fileName}\" completed (duration: \"{timer.ToDuration()}\")");
+            CyLog.Information($"Saving {container.Name} data to file \"{fileName}\" completed (duration: {timer.ToDuration()})");
 
             return fileName;
         }

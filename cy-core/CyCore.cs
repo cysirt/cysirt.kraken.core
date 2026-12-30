@@ -485,12 +485,12 @@ namespace cysirt.kraken.core
             // The run stops, its output is removed
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                CyLog.Information($"Data collection with \"{collectorName}\" cancelled (duration: \"{stopwatch.ToDuration()}\")");
+                CyLog.Information($"Data collection with \"{collectorName}\" cancelled (duration: {stopwatch.ToDuration()})");
                 throw;
             }
             catch (Exception e)
             {
-                CyLog.Error($"Data collection with \"{collectorName}\" failed (duration: \"{stopwatch.ToDuration()}\", reason: \"{e.ToMessage()}\")");
+                CyLog.Error($"Data collection with \"{collectorName}\" failed (duration: {stopwatch.ToDuration()}, reason: \"{e.ToMessage()}\")");
                 return false;
             }
             finally

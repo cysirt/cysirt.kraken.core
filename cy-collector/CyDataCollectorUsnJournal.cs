@@ -82,7 +82,7 @@ namespace cysirt.kraken.core
                                     resultData.OldestChangeTime = oldest?.ToStringIso();
                                     resultData.NewestChangeTime = newest?.ToStringIso();
 
-                                    CyLog.Information($"USN journal of volume \"{resultData.Name}\" covers the changes from \"{resultData.OldestChangeTime}\" to \"{resultData.NewestChangeTime}\" (records: {records}" +
+                                    CyLog.Information($"USN journal of volume \"{resultData.Name}\" covers the changes from {resultData.OldestChangeTime} to {resultData.NewestChangeTime} (records: {records}" +
                                                       (since is { } start ? $", collected since \"{start.ToStringIso()}\": {usnJournalChanges?.Length ?? 0})" : ")"));
 
                                     if (usnJournalChanges != null)
@@ -117,7 +117,7 @@ namespace cysirt.kraken.core
 
             timer.Stop();
 
-            CyLog.Information($"Collection of {DataName} data completed (duration: \"{timer.ToDuration()}\")");
+            CyLog.Information($"Collection of {DataName} data completed (duration: {timer.ToDuration()})");
 
             return container;
         }
@@ -200,11 +200,11 @@ namespace cysirt.kraken.core
 
             if (usnJournalData.LowestValidUsn > 0)
             {
-                CyLog.Warning($"USN journal of volume \"{resultData.Name}\" does not start at USN 0, it was probably deleted and recreated, earlier changes are lost (lowest valid USN: {usnJournalData.LowestValidUsn}, created: \"{resultData.JournalCreationTime}\")");
+                CyLog.Warning($"USN journal of volume \"{resultData.Name}\" does not start at USN 0, it was probably deleted and recreated, earlier changes are lost (lowest valid USN: {usnJournalData.LowestValidUsn}, created: {resultData.JournalCreationTime})");
             }
             else
             {
-                CyLog.Information($"USN journal of volume \"{resultData.Name}\" (created: \"{resultData.JournalCreationTime}\", maximum size: {usnJournalData.MaximumSize} bytes)");
+                CyLog.Information($"USN journal of volume \"{resultData.Name}\" (created: {resultData.JournalCreationTime}, maximum size: {usnJournalData.MaximumSize} bytes)");
             }
         }
 

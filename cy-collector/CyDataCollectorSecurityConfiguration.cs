@@ -53,7 +53,7 @@ namespace cysirt.kraken.core
             timer.Stop();
 
             CyLog.Information($"Collection of {DataName} data completed (exclusions: {resultData.DefenderExclusions?.Length ?? 0}, " +
-                              $"firewall rules: {resultData.FirewallRules?.Length ?? 0}, duration: \"{timer.ToDuration()}\")");
+                              $"firewall rules: {resultData.FirewallRules?.Length ?? 0}, duration: {timer.ToDuration()})");
 
             return container;
         }

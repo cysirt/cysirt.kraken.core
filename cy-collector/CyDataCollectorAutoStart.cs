@@ -69,7 +69,7 @@ namespace cysirt.kraken.core
                     CyLog.Warning($"Collection of {DataName} category \"{category.Name}\" failed (reason: \"{e.ToMessage()}\")");
                 }
 
-                CyLog.Debug($"Collection of {DataName} category \"{category.Name}\" completed (entries: {context.Entries.Count - entriesBefore}, duration: \"{categoryTimer.ToDuration()}\")");
+                CyLog.Debug($"Collection of {DataName} category \"{category.Name}\" completed (entries: {context.Entries.Count - entriesBefore}, duration: {categoryTimer.ToDuration()})");
             }
 
             var container = new CyDataContainer<List<ICyDataAutoStartEntry>>
@@ -78,7 +78,7 @@ namespace cysirt.kraken.core
                 Data = context.Entries.Count > 0 ? [.. context.Entries] : null
             };
 
-            CyLog.Information($"Collection of {DataName} data completed (duration: \"{timer.ToDuration()}\", entries: {context.Entries.Count})");
+            CyLog.Information($"Collection of {DataName} data completed (duration: {timer.ToDuration()}, entries: {context.Entries.Count})");
 
             return container;
         }

@@ -35,13 +35,13 @@ namespace cysirt.kraken.core
             {
                 string fileName = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"appcompat\Programs\Amcache.hve");
 
-                if (Helper.IsNewFormat(fileName, false))
-                {
-                    var amCache = Silenced(() => new AmcacheNew(fileName, true, false));
+                var (hiveNew, hiveOld) = ReadHive(fileName);
 
+                if (hiveNew != null)
+                {
                     var resultCollectionProgram = new List<ICyDataAmCacheProgramNew>();
 
-                    foreach (var item in amCache.ProgramsEntries)
+                    foreach (var item in hiveNew.ProgramsEntries)
                     {
                         CyCancellation.ThrowIfRequested();
 
@@ -57,7 +57,7 @@ namespace cysirt.kraken.core
 
                     var resultCollectionUnassociatedFile = new List<ICyDataAmCacheFileNew>();
 
-                    foreach (var item in amCache.UnassociatedFileEntries)
+                    foreach (var item in hiveNew.UnassociatedFileEntries)
                     {
                         CyCancellation.ThrowIfRequested();
 
@@ -73,11 +73,9 @@ namespace cysirt.kraken.core
                 }
                 else
                 {
-                    var amCache = Silenced(() => new AmcacheOld(fileName, true, false));
-
                     var resultCollectionProgram = new List<ICyDataAmCacheProgramOld>();
 
-                    foreach (var item in amCache.ProgramsEntries)
+                    foreach (var item in hiveOld!.ProgramsEntries)
                     {
                         CyCancellation.ThrowIfRequested();
 
@@ -93,7 +91,7 @@ namespace cysirt.kraken.core
 
                     var resultCollectionUnassociatedFile = new List<ICyDataAmCacheFileOld>();
 
-                    foreach (var item in amCache.UnassociatedFileEntries)
+                    foreach (var item in hiveOld!.UnassociatedFileEntries)
                     {
                         CyCancellation.ThrowIfRequested();
 
@@ -135,7 +133,7 @@ namespace cysirt.kraken.core
 
             timer.Stop();
 
-            CyLog.Information($"Collection of {DataName} data completed (duration: \"{timer.ToDuration()}\")");
+            CyLog.Information($"Collection of {DataName} data completed (duration: {timer.ToDuration()})");
 
             return container;
         }
@@ -168,6 +166,32 @@ namespace cysirt.kraken.core
             var fileName = CyExecutablePath.FromCommandLine(uninstallString);
 
             return string.Equals(Path.GetFileName(fileName), "msiexec.exe", StringComparison.OrdinalIgnoreCase) ? null : fileName;
+        }
+
+        private static (AmcacheNew? New, AmcacheOld? Old) ReadHive(string fileName) => WithRetry(() => Silenced<(AmcacheNew?, AmcacheOld?)>(() =>
+            Helper.IsNewFormat(fileName, false) ? (new AmcacheNew(fileName, true, false), null) : (null, new AmcacheOld(fileName, true, false))));
+
+        // Windows keeps the hive locked, so the library reads it from the disk: fails while Windows is writing it
+        private static T WithRetry<T>(Func<T> read)
+        {
+            const int maximumAttempts = 5;
+
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return read();
+                }
+                catch (Exception e) when (e is not OperationCanceledException && attempt < maximumAttempts)
+                {
+                    var delay = TimeSpan.FromSeconds(1 << (attempt - 1));
+
+                    CyLog.Information($"AmCache hive not readable, probably being written, next attempt in {delay.TotalSeconds:0} s (reason: \"{e.ToMessage()}\")");
+
+                    CyCancellation.Token.WaitHandle.WaitOne(delay);
+                    CyCancellation.ThrowIfRequested();
+                }
+            }
         }
 
         // The parser library writes its progress to the console

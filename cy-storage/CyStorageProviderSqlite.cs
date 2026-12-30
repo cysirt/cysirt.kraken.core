@@ -118,7 +118,7 @@ namespace cysirt.kraken.core
                 throw;
             }
 
-            CyLog.Information($"Saving {container.Name} data to database \"{_fileName}\" completed (duration: \"{timer.ToDuration()}\", rows: {_rows})");
+            CyLog.Information($"Saving {container.Name} data to database \"{_fileName}\" completed (duration: {timer.ToDuration()}, rows: {_rows})");
         }
 
         /// <summary>
@@ -140,7 +140,7 @@ namespace cysirt.kraken.core
 
             Close();
 
-            CyLog.Information($"Database \"{_fileName}\" completed (duration: \"{timer.ToDuration()}\")");
+            CyLog.Information($"Database \"{_fileName}\" completed (duration: {timer.ToDuration()})");
 
             if (_compressed)
             {
@@ -553,7 +553,7 @@ namespace cysirt.kraken.core
 
                 File.Delete(_fileName);
 
-                CyLog.Information($"Compressing database \"{_fileName}\" to zip file \"{zipFileName}\" completed (duration: \"{timer.ToDuration()}\")");
+                CyLog.Information($"Compressing database \"{_fileName}\" to zip file \"{zipFileName}\" completed (duration: {timer.ToDuration()})");
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
             {

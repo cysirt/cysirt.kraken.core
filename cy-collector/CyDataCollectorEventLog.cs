@@ -116,7 +116,7 @@ namespace cysirt.kraken.core
 
             var statusSummary = string.Join(", ", channels.GroupBy(channel => channel.Status).Select(group => $"{group.Key}: {group.Count()}"));
 
-            CyLog.Information($"Collection of {DataName} data completed (duration: \"{timer.ToDuration()}\", events: {events.Count}, channels: {channels.Count} ({statusSummary}))");
+            CyLog.Information($"Collection of {DataName} data completed (duration: {timer.ToDuration()}, events: {events.Count}, channels: {channels.Count} ({statusSummary}))");
 
             return container;
         }
