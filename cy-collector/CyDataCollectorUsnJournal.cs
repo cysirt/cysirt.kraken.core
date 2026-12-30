@@ -83,7 +83,7 @@ namespace cysirt.kraken.core
                                     resultData.NewestChangeTime = newest?.ToStringIso();
 
                                     CyLog.Information($"USN journal of volume \"{resultData.Name}\" covers the changes from {resultData.OldestChangeTime} to {resultData.NewestChangeTime} (records: {records}" +
-                                                      (since is { } start ? $", collected since \"{start.ToStringIso()}\": {usnJournalChanges?.Length ?? 0})" : ")"));
+                                                      (since is { } start ? $", collected since {start.ToStringIso()}: {usnJournalChanges?.Length ?? 0})" : ")"));
 
                                     if (usnJournalChanges != null)
                                     {

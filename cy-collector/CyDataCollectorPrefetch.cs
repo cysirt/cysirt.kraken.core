@@ -102,7 +102,7 @@ namespace cysirt.kraken.core
 
                 if (since is { } periodStart)
                 {
-                    CyLog.Information($"Collected {resultCollection.Count} prefetch files with a run since \"{periodStart.ToStringIso()}\" (not in the period: {outsidePeriod})");
+                    CyLog.Information($"Collected {resultCollection.Count} prefetch files with a run since {periodStart.ToStringIso()} (not in the period: {outsidePeriod})");
                 }
 
                 // Missing executables are expected (e.g. deleted attacker tools): one summary instead of an entry per file
