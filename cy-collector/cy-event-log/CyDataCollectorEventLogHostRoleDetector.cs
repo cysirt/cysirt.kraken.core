@@ -1,6 +1,4 @@
 ﻿using System.ServiceProcess;
-using Windows.Win32;
-using Windows.Win32.Networking.ActiveDirectory;
 
 using cysirt.foundation;
 
@@ -13,7 +11,7 @@ namespace cysirt.kraken.core
     {
         public static CyDataCollectorEventLogHostRole Detect()
         {
-            var roles = IsDomainController() ? CyDataCollectorEventLogHostRole.DomainController : CyDataCollectorEventLogHostRole.None;
+            var roles = CyDomainRole.IsDomainController(out _) ? CyDataCollectorEventLogHostRole.DomainController : CyDataCollectorEventLogHostRole.None;
 
             string[] services;
 
@@ -46,34 +44,6 @@ namespace cysirt.kraken.core
             if (HasService("CertSvc")) roles |= CyDataCollectorEventLogHostRole.CertificateAuthority;
 
             return roles;
-        }
-
-        private static unsafe bool IsDomainController()
-        {
-            byte* info = null;
-
-            try
-            {
-                if (PInvoke.DsRoleGetPrimaryDomainInformation(null, DSROLE_PRIMARY_DOMAIN_INFO_LEVEL.DsRolePrimaryDomainInfoBasic, &info) == PInvoke.NERR_Success && info != null)
-                {
-                    var role = ((DSROLE_PRIMARY_DOMAIN_INFO_BASIC*)info)->MachineRole;
-
-                    return role is DSROLE_MACHINE_ROLE.DsRole_RolePrimaryDomainController or DSROLE_MACHINE_ROLE.DsRole_RoleBackupDomainController;
-                }
-            }
-            catch (Exception e) when (e is not OperationCanceledException)
-            {
-                CyLog.Warning($"Detection of the domain controller role failed (reason: \"{e.ToMessage()}\")");
-            }
-            finally
-            {
-                if (info != null)
-                {
-                    PInvoke.DsRoleFreeMemory(info);
-                }
-            }
-
-            return false;
         }
     }
 }

@@ -146,6 +146,8 @@ CATALOG_INFO
 
 QueryFullProcessImageName
 NetUserGetLocalGroups
+NetUserGetGroups
+GROUP_USERS_INFO_0
 LOCALGROUP_USERS_INFO_0
 LG_INCLUDE_INDIRECT
 

@@ -10,7 +10,7 @@ using cysirt.foundation;
 namespace cysirt.kraken.core
 {
     /// <summary>
-    /// Collects the local user accounts.
+    /// Collects the local user accounts, on a domain controller the accounts of the domain.
     /// </summary>
     internal class CyDataCollectorUserAccount : ICyDataCollector
     {
@@ -31,7 +31,7 @@ namespace cysirt.kraken.core
 
             try
             {
-                resultCollection.AddRange(CollectLocalUserAccounts().OrderBy(item => item.Name, StringComparer.InvariantCultureIgnoreCase));
+                resultCollection.AddRange(CollectUserAccounts().OrderBy(item => item.Name, StringComparer.InvariantCultureIgnoreCase));
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -51,11 +51,13 @@ namespace cysirt.kraken.core
             return container;
         }
 
-        private static unsafe List<CyDataUserAccount> CollectLocalUserAccounts()
+        private static unsafe List<CyDataUserAccount> CollectUserAccounts()
         {
             var resultCollection = new List<CyDataUserAccount>();
 
-            var domain = Environment.MachineName;
+            // A domain controller has no local accounts
+            var isLocal = !CyDomainRole.IsDomainController(out var domainName);
+            var domain = isLocal ? Environment.MachineName : domainName ?? Environment.MachineName;
 
             // One reference time for all accounts, in whole seconds like the password age
             var now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
@@ -82,7 +84,7 @@ namespace cysirt.kraken.core
 
                         try
                         {
-                            resultCollection.Add(CreateUserAccount(userInfos[i], domain, now));
+                            resultCollection.Add(CreateUserAccount(userInfos[i], domain, isLocal, now));
                         }
                         catch (Exception e) when (e is not OperationCanceledException)
                         {
@@ -103,7 +105,7 @@ namespace cysirt.kraken.core
             return resultCollection;
         }
 
-        private static CyDataUserAccount CreateUserAccount(in USER_INFO_3 userInfo, string domain, DateTimeOffset now)
+        private static CyDataUserAccount CreateUserAccount(in USER_INFO_3 userInfo, string domain, bool isLocal, DateTimeOffset now)
         {
             var flags = userInfo.usri3_flags;
             var name = userInfo.usri3_name.ToString() ?? string.Empty;
@@ -115,14 +117,14 @@ namespace cysirt.kraken.core
                 Description = userInfo.usri3_comment.ToString() ?? string.Empty,
                 Disabled = flags.HasFlag(USER_ACCOUNT_FLAGS.UF_ACCOUNTDISABLE),
                 Domain = domain,
-                LocalAccount = true,
+                LocalAccount = isLocal,
                 Lockout = flags.HasFlag(USER_ACCOUNT_FLAGS.UF_LOCKOUT),
                 Name = name,
                 PasswordChangeable = !flags.HasFlag(USER_ACCOUNT_FLAGS.UF_PASSWD_CANT_CHANGE),
                 PasswordExpires = !flags.HasFlag(USER_ACCOUNT_FLAGS.UF_DONT_EXPIRE_PASSWD),
                 PasswordRequired = !flags.HasFlag(USER_ACCOUNT_FLAGS.UF_PASSWD_NOTREQD),
                 Role = GetRole((uint)userInfo.usri3_priv),
-                Groups = GetLocalGroups(name),
+                Groups = GetGroups(name, isLocal),
                 SidType = GetSidType(1),
                 SamAccountName = name,
                 BadLogonCount = (int)userInfo.usri3_bad_pw_count,
@@ -193,8 +195,19 @@ namespace cysirt.kraken.core
             };
         }
 
-        // Also through nested groups, names in the language of the system
-        private static unsafe string[]? GetLocalGroups(string name)
+        // Names in the language of the system
+        private static string[]? GetGroups(string name, bool isLocal)
+        {
+            // Local accounts are only in the global group "None"
+            var result = isLocal ? GetLocalGroups(name) : [.. GetLocalGroups(name), .. GetGlobalGroups(name)];
+
+            Array.Sort(result, StringComparer.OrdinalIgnoreCase);
+
+            return result.Length > 0 ? result : null;
+        }
+
+        // Also through nested groups
+        private static unsafe string[] GetLocalGroups(string name)
         {
             byte* buffer = null;
 
@@ -205,7 +218,7 @@ namespace cysirt.kraken.core
                 if (status != PInvoke.NERR_Success)
                 {
                     CyLog.Debug($"Reading local groups of user account \"{name}\" failed (reason: \"{new Win32Exception((int)status).ToMessage()}\")");
-                    return null;
+                    return [];
                 }
 
                 var groups = (LOCALGROUP_USERS_INFO_0*)buffer;
@@ -216,9 +229,41 @@ namespace cysirt.kraken.core
                     result[i] = groups[i].lgrui0_name.ToString();
                 }
 
-                Array.Sort(result, StringComparer.OrdinalIgnoreCase);
+                return result;
+            }
+            finally
+            {
+                if (buffer != null)
+                {
+                    PInvoke.NetApiBufferFree(buffer);
+                }
+            }
+        }
 
-                return result.Length > 0 ? result : null;
+        // Only direct memberships, also in universal groups
+        private static unsafe string[] GetGlobalGroups(string name)
+        {
+            byte* buffer = null;
+
+            try
+            {
+                var status = PInvoke.NetUserGetGroups(null, name, 0, out buffer, PInvoke.MAX_PREFERRED_LENGTH, out uint entriesRead, out _);
+
+                if (status != PInvoke.NERR_Success)
+                {
+                    CyLog.Debug($"Reading global groups of user account \"{name}\" failed (reason: \"{new Win32Exception((int)status).ToMessage()}\")");
+                    return [];
+                }
+
+                var groups = (GROUP_USERS_INFO_0*)buffer;
+                var result = new string[entriesRead];
+
+                for (int i = 0; i < entriesRead; i++)
+                {
+                    result[i] = groups[i].grui0_name.ToString();
+                }
+
+                return result;
             }
             finally
             {

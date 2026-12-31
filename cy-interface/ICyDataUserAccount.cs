@@ -1,7 +1,7 @@
 ﻿namespace cysirt.kraken.core
 {
     /// <summary>
-    /// A local user account.
+    /// A local user account, on a domain controller an account of the domain.
     /// </summary>
     public interface ICyDataUserAccount
     {
@@ -12,7 +12,7 @@
 
         int BadLogonCount { get; }
 
-        /// <summary>E.g. "PC\Administrator".</summary>
+        /// <summary>E.g. "PC\Administrator", on a domain controller "DOMAIN\Administrator".</summary>
         string? Caption { get; }
 
         string? Description { get; }
@@ -41,7 +41,10 @@
         /// <summary>E.g. "Administrator", "User", "Guest".</summary>
         string? Role { get; }
 
-        /// <summary>Local groups, also through nested groups (names in the language of the system).</summary>
+        /// <summary>
+        /// Local groups, also through nested groups; on a domain controller also the global and universal groups the account
+        /// is a direct member of (names in the language of the system).
+        /// </summary>
         string[]? Groups { get; }
 
         string? SamAccountName { get; }
