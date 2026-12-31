@@ -56,18 +56,84 @@ namespace cysirt.kraken.core
         /// <summary>Takes over the ownership of the key.</summary>
         public static CyRegistryHive Live(string name, RegistryKey root) => new(name, root, null);
 
-        /// <summary>Reads a hive file without loading it into the registry.</summary>
+        /// <summary>
+        /// Reads a hive file without loading it into the registry, with the changes that are only in its transaction logs.
+        /// </summary>
         public static CyRegistryHive Offline(string name, string fileName)
         {
-            byte[] rawBytes;
+            var rawBytes = ReadFile(fileName);
 
-            using (var stream = CyFileForensic.OpenRead(fileName))
+            if (CyRegistryTransactionLog.IsDirty(rawBytes) && ApplyTransactionLogs(rawBytes, fileName) is { } offlineHive)
             {
-                rawBytes = new byte[stream.Length];
-                stream.ReadExactly(rawBytes);
+                return new CyRegistryHive(name, null, offlineHive);
             }
 
             return new CyRegistryHive(name, null, new OfflineHive(rawBytes, fileName));
+        }
+
+        // Null if the hive file has to be used as it is
+        private static OfflineHive? ApplyTransactionLogs(byte[] rawBytes, string fileName)
+        {
+            var entries = 0;
+            var isComplete = true;
+            OfflineHive? offlineHive = null;
+
+            try
+            {
+                var logs = new List<byte[]>();
+
+                foreach (var logFile in new[] { fileName + ".LOG1", fileName + ".LOG2" })
+                {
+                    if (File.Exists(logFile) && ReadFile(logFile) is { Length: > 0 } log)
+                    {
+                        logs.Add(log);
+                    }
+                }
+
+                var result = CyRegistryTransactionLog.Apply(rawBytes, logs);
+
+                if (result.Entries > 0)
+                {
+                    offlineHive = new OfflineHive(result.Hive, fileName);
+
+                    // Readable
+                    if (offlineHive.GetKey(string.Empty)?.SubKeys == null)
+                    {
+                        offlineHive = null;
+                    }
+                }
+
+                entries = offlineHive != null ? result.Entries : 0;
+                isComplete = offlineHive != null && result.IsComplete;
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                CyLog.Debug($"Applying the transaction logs of registry hive \"{fileName}\" failed (reason: \"{e.ToMessage()}\")");
+
+                (offlineHive, entries, isComplete) = (null, 0, false);
+            }
+
+            if (isComplete)
+            {
+                CyLog.Information($"Registry hive \"{fileName}\" was not closed properly, latest changes applied from its transaction logs (entries: {entries})");
+            }
+            else
+            {
+                CyLog.Warning($"Registry hive \"{fileName}\" was not closed properly, its latest changes may be missing (entries applied from its transaction logs: {entries})");
+            }
+
+            return offlineHive;
+        }
+
+        private static byte[] ReadFile(string fileName)
+        {
+            using var stream = CyFileForensic.OpenRead(fileName);
+
+            var data = new byte[stream.Length];
+
+            stream.ReadExactly(data);
+
+            return data;
         }
 
         /// <summary>
