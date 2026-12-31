@@ -14,7 +14,7 @@ Collection engine of CYSIRT Kraken, a Windows forensic data collector for digita
 
 ## Requirements
 
-64-bit Windows 10 or Windows 11, or 32-bit Windows 10. The library is built into the self-contained executables of the console and UI edition, so the examined system needs no .NET installation. Administrator rights are recommended; without them, some data sets are skipped or incomplete.
+64-bit Windows 10, Windows 11, Windows Server 2016 and later, or 32-bit Windows 10. The library is built into the self-contained executables of the console and UI edition, so the examined system needs no .NET installation. Administrator rights are recommended; without them, some data sets are skipped or incomplete.
 
 ## Related projects
 
